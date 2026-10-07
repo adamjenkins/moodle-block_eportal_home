@@ -35,17 +35,18 @@ final class block_test extends \advanced_testcase {
      * @return \block_eportal_home
      */
     private function make_block(\stdClass $user, ?\stdClass $config = null): \block_eportal_home {
-        global $DB, $PAGE;
+        global $DB;
         $record = $this->getDataGenerator()->create_block('eportal_home', [
             'parentcontextid' => \context_user::instance($user->id)->id,
             'pagetypepattern' => 'my-index',
         ]);
-        $PAGE->set_url('/my/');
-        $PAGE->set_context(\context_user::instance($user->id));
-        $block = block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $PAGE);
+        $page = new \moodle_page();
+        $page->set_url('/my/');
+        $page->set_context(\context_user::instance($user->id));
+        $block = block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $page);
         if ($config !== null) {
             $block->instance_config_save($config);
-            $block = block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $PAGE);
+            $block = block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $page);
         }
         return $block;
     }

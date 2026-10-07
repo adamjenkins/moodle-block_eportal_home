@@ -50,6 +50,9 @@ final class tool_collector_test extends \advanced_testcase {
 
         $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE);
         $this->assertCount(2, $groups);
+        // Group order follows the user's course order, not creation order: index by key.
+        $bykey = array_column($groups, null, 'key');
+        $groups = [$bykey['course:' . $course1->id] ?? null, $bykey['course:' . $course2->id] ?? null];
         $this->assertSame('course:' . $course1->id, $groups[0]['key']);
         $this->assertSame('Class 5-1 Maths', $groups[0]['label']);
         $this->assertSame(['Drill'], array_column($groups[0]['tools'], 'name'));
