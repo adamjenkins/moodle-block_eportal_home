@@ -1,0 +1,109 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_eportal_home/home
+
+    Learning e-portal home: notices and the "My tools" launcher.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * udfont - bool, use the UD font stack
+    * hasnotices - bool
+    * notices - HTML, already run through format_text()
+    * showtools - bool, false for guests
+    * hasgroups - bool
+    * groups - array of {headingid, label (HTML), tools: [{name (HTML), url, iconurl, modname, hasstatus, taken,
+      coursename (HTML), showcourse}]}
+
+    Example context (json):
+    {
+        "udfont": true,
+        "hasnotices": true,
+        "notices": "<p>明日は<ruby>運動会<rt>うんどうかい</rt></ruby>です。</p>",
+        "showtools": true,
+        "hasgroups": true,
+        "groups": [
+            {
+                "headingid": "block-eportal-home-group-1",
+                "label": "算数",
+                "tools": [
+                    {
+                        "name": "第1回 算数確認テスト",
+                        "url": "https://example.com/mod/mexcbt/view.php?id=5",
+                        "iconurl": "https://example.com/theme/image.php/boost/mexcbt/1/monologo",
+                        "modname": "mexcbt",
+                        "hasstatus": true,
+                        "taken": false,
+                        "coursename": "5年1組 算数",
+                        "showcourse": true
+                    },
+                    {
+                        "name": "ドリル教材",
+                        "url": "https://example.com/mod/lti/view.php?id=6",
+                        "iconurl": "https://example.com/theme/image.php/boost/lti/1/monologo",
+                        "modname": "lti",
+                        "hasstatus": false,
+                        "taken": false,
+                        "coursename": "5年1組 算数",
+                        "showcourse": true
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<div class="eportal-home{{#udfont}} eportal-udfont{{/udfont}}">
+    {{#hasnotices}}
+        <section class="eportal-home-notices mb-3" aria-labelledby="{{uniqid}}-notices">
+            <h3 class="h5" id="{{uniqid}}-notices">{{#str}}notices, block_eportal_home{{/str}}</h3>
+            <div class="eportal-home-notices-body">{{{notices}}}</div>
+        </section>
+    {{/hasnotices}}
+    {{#showtools}}
+        <section class="eportal-home-tools" aria-labelledby="{{uniqid}}-tools">
+            <h3 class="h5" id="{{uniqid}}-tools">{{#str}}mytools, block_eportal_home{{/str}}</h3>
+            {{^hasgroups}}
+                <p class="eportal-home-empty">{{#str}}notools, block_eportal_home{{/str}}</p>
+            {{/hasgroups}}
+            {{#groups}}
+                <div class="eportal-home-group" role="group" aria-labelledby="{{headingid}}">
+                    <h4 class="h6 eportal-home-group-label" id="{{headingid}}">{{{label}}}</h4>
+                    <ul class="eportal-home-tiles">
+                        {{#tools}}
+                            <li class="eportal-home-tile-item">
+                                <a class="eportal-home-tile eportal-home-tile-{{modname}}" href="{{url}}">
+                                    <img class="eportal-home-tile-icon" src="{{iconurl}}" alt="" aria-hidden="true">
+                                    <span class="eportal-home-tile-name">{{{name}}}</span>
+                                    {{#showcourse}}<span class="eportal-home-tile-course">{{{coursename}}}</span>{{/showcourse}}
+                                    {{#hasstatus}}
+                                        {{#taken}}<span class="badge text-bg-success eportal-home-badge">{{#str}}status_taken, block_eportal_home{{/str}}</span>{{/taken}}
+                                        {{^taken}}<span class="badge text-bg-warning eportal-home-badge">{{#str}}status_nottaken, block_eportal_home{{/str}}</span>{{/taken}}
+                                    {{/hasstatus}}
+                                </a>
+                            </li>
+                        {{/tools}}
+                    </ul>
+                </div>
+            {{/groups}}
+        </section>
+    {{/showtools}}
+</div>

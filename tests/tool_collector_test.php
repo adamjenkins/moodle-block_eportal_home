@@ -1,0 +1,153 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace block_eportal_home;
+
+use block_eportal_home\local\tool_collector;
+
+/**
+ * Tests for the "My tools" collector: visibility, grouping and the soft sibling paths.
+ *
+ * @package    block_eportal_home
+ * @category   test
+ * @copyright  2026 Adam Jenkins <adam@wisecat.net>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(tool_collector::class)]
+final class tool_collector_test extends \advanced_testcase {
+    /**
+     * Only visible LTI (and MEXCBT) activities of the user's courses become tiles, grouped by course.
+     */
+    public function test_visibility_and_course_grouping(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course1 = $gen->create_course(['fullname' => 'Class 5-1 Maths']);
+        $course2 = $gen->create_course(['fullname' => 'Class 5-1 Science']);
+        $other = $gen->create_course();
+        $student = $gen->create_and_enrol($course1, 'student');
+        $gen->enrol_user($student->id, $course2->id, 'student');
+
+        $drill = $gen->create_module('lti', ['course' => $course1->id, 'name' => 'Drill']);
+        $hidden = $gen->create_module('lti', ['course' => $course1->id, 'name' => 'Hidden tool']);
+        set_coursemodule_visible($hidden->cmid, 0);
+        $gen->create_module('lti', ['course' => $course2->id, 'name' => 'Lab tool']);
+        $gen->create_module('lti', ['course' => $other->id, 'name' => 'Not mine']);
+        $gen->create_module('page', ['course' => $course1->id, 'name' => 'Not a tool']);
+
+        $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE);
+        $this->assertCount(2, $groups);
+        $this->assertSame('course:' . $course1->id, $groups[0]['key']);
+        $this->assertSame('Class 5-1 Maths', $groups[0]['label']);
+        $this->assertSame(['Drill'], array_column($groups[0]['tools'], 'name'));
+        $this->assertSame((int)$drill->cmid, $groups[0]['tools'][0]['cmid']);
+        $this->assertNull($groups[0]['tools'][0]['status']);
+        $this->assertStringContainsString('/mod/lti/view.php', $groups[0]['tools'][0]['url']);
+        $this->assertSame(['Lab tool'], array_column($groups[1]['tools'], 'name'));
+
+        // A hidden course disappears for a student.
+        $DB->set_field('course', 'visible', 0, ['id' => $course2->id]);
+        $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE);
+        $this->assertCount(1, $groups);
+    }
+
+    /**
+     * Without tool_oneroster (or without subject data) subject grouping falls back to courses.
+     */
+    public function test_subject_grouping_fallback(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course(['fullname' => 'Homeroom']);
+        $student = $gen->create_and_enrol($course, 'student');
+        $gen->create_module('lti', ['course' => $course->id, 'name' => 'Tool']);
+
+        // The course was not created by the importer, so it has no subject either way.
+        $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_SUBJECT);
+        $this->assertCount(1, $groups);
+        $this->assertSame('course:' . $course->id, $groups[0]['key']);
+    }
+
+    /**
+     * A user with no courses gets no groups.
+     */
+    public function test_no_courses(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->assertSame([], (new tool_collector((int)$user->id))->collect());
+    }
+
+    /**
+     * Unknown components are unavailable.
+     */
+    public function test_is_available(): void {
+        $this->assertFalse(tool_collector::is_available('mod_doesnotexist', '\mod_doesnotexist\api'));
+        $this->assertTrue(tool_collector::is_available('block_eportal_home', tool_collector::class));
+    }
+
+    /**
+     * With mod_mexcbt: 受検済み / 未受検 badges for students, none for teachers.
+     */
+    public function test_mexcbt_status(): void {
+        if (!tool_collector::has_mexcbt()) {
+            $this->markTestSkipped('mod_mexcbt is not installed.');
+        }
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $student1 = $gen->create_and_enrol($course, 'student');
+        $student2 = $gen->create_and_enrol($course, 'student');
+        $teacher = $gen->create_and_enrol($course, 'editingteacher');
+        $test = $gen->create_module('mexcbt', ['course' => $course->id, 'name' => 'Maths check']);
+        $gen->get_plugin_generator('mod_mexcbt')->create_score((int)$test->id, (int)$student1->id, [
+            'activityprogress' => 'Completed',
+            'gradingprogress' => 'FullyGraded',
+            'scoregiven' => 7,
+            'scoremaximum' => 10,
+        ]);
+
+        $tool = fn(int $userid) => (new tool_collector($userid))->collect(tool_collector::GROUP_COURSE)[0]['tools'][0];
+        $this->assertSame('taken', $tool((int)$student1->id)['status']);
+        $this->assertSame('nottaken', $tool((int)$student2->id)['status']);
+        $this->assertNull($tool((int)$teacher->id)['status']);
+        $this->assertTrue($tool((int)$student1->id)['ismexcbt']);
+    }
+
+    /**
+     * With tool_oneroster and an imported course: grouped by the first subject.
+     */
+    public function test_subject_grouping_with_oneroster(): void {
+        if (!tool_collector::has_oneroster()) {
+            $this->markTestSkipped('tool_oneroster is not installed.');
+        }
+        try {
+            $generator = $this->getDataGenerator()->get_plugin_generator('tool_oneroster');
+        } catch (\coding_exception $e) {
+            $this->markTestSkipped('tool_oneroster has no data generator.');
+        }
+        if (!method_exists($generator, 'create_managed_course')) {
+            $this->markTestSkipped('tool_oneroster has no generator for managed courses.');
+        }
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $generator->create_managed_course(['subjects' => ['算数']]);
+        $student = $gen->create_and_enrol($course, 'student');
+        $gen->create_module('lti', ['course' => $course->id, 'name' => 'Tool']);
+
+        $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_SUBJECT);
+        $this->assertSame('subject:算数', $groups[0]['key']);
+        $this->assertSame('算数', $groups[0]['label']);
+    }
+}
