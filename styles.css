@@ -63,9 +63,17 @@
 
 /* Universal-design font option: system UD fonts only, nothing bundled. */
 .block_eportal_home .eportal-udfont {
-    font-family: "UD デジタル 教科書体 NK-R", "UD Digi Kyokasho NK-R", "UD デジタル 教科書体 N-R",
-        "UD Digi Kyokasho N-R", "BIZ UDPGothic", "BIZ UDPゴシック", "BIZ UDGothic", "BIZ UDゴシック",
-        system-ui, sans-serif;
+    font-family:
+        "UD デジタル 教科書体 NK-R",
+        "UD Digi Kyokasho NK-R",
+        "UD デジタル 教科書体 N-R",
+        "UD Digi Kyokasho N-R",
+        "BIZ UDPGothic",
+        "BIZ UDPゴシック",
+        "BIZ UDGothic",
+        "BIZ UDゴシック",
+        system-ui,
+        sans-serif;
 }
 
 .block_eportal_home .eportal-udfont rt {
