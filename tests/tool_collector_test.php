@@ -129,6 +129,74 @@ final class tool_collector_test extends \advanced_testcase {
     }
 
     /**
+     * The 受検済み / 未受検 badges do not cost one database query per MEXCBT activity on every
+     * page view: once a user's statuses are known, a repeat collect() reads the same number of
+     * rows whether the user has one test or four.
+     */
+    public function test_mexcbt_status_query_count(): void {
+        global $DB;
+        if (!tool_collector::has_mexcbt()) {
+            $this->markTestSkipped('mod_mexcbt is not installed.');
+        }
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $student = $gen->create_and_enrol($course, 'student');
+        $gen->create_module('mexcbt', ['course' => $course->id, 'name' => 'Test 1']);
+
+        $collector = new tool_collector((int)$student->id);
+        $collector->collect(tool_collector::GROUP_COURSE);
+        $before = $DB->perf_get_reads();
+        $collector->collect(tool_collector::GROUP_COURSE);
+        $onetest = $DB->perf_get_reads() - $before;
+
+        for ($i = 2; $i <= 4; $i++) {
+            $gen->create_module('mexcbt', ['course' => $course->id, 'name' => 'Test ' . $i]);
+        }
+        $groups = $collector->collect(tool_collector::GROUP_COURSE);
+        $this->assertCount(4, $groups[0]['tools']);
+        $before = $DB->perf_get_reads();
+        $groups = $collector->collect(tool_collector::GROUP_COURSE);
+        $fourtests = $DB->perf_get_reads() - $before;
+
+        $this->assertSame(['nottaken', 'nottaken', 'nottaken', 'nottaken'], array_column($groups[0]['tools'], 'status'));
+        $this->assertSame($onetest, $fourtests, 'MEXCBT status reads grow with the number of tests');
+    }
+
+    /**
+     * A score from MEXCBT updates the badge on the next page view, even while statuses are cached.
+     */
+    public function test_mexcbt_status_follows_new_score(): void {
+        if (!tool_collector::has_mexcbt()) {
+            $this->markTestSkipped('mod_mexcbt is not installed.');
+        }
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $student = $gen->create_and_enrol($course, 'student');
+        $test = $gen->create_module('mexcbt', ['course' => $course->id, 'name' => 'Maths check']);
+
+        $status = fn() => (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE)[0]['tools'][0]['status'];
+        $this->assertSame('nottaken', $status());
+
+        // The generator writes the score row; mod_mexcbt's AGS endpoint also fires score_received.
+        $gen->get_plugin_generator('mod_mexcbt')->create_score((int)$test->id, (int)$student->id, [
+            'activityprogress' => 'Submitted',
+            'gradingprogress' => 'Pending',
+            'scoregiven' => null,
+            'scoremaximum' => null,
+        ]);
+        \mod_mexcbt\event\score_received::create([
+            'context' => \context_module::instance((int)$test->cmid),
+            'objectid' => (int)$test->id,
+            'relateduserid' => (int)$student->id,
+            'other' => ['activityprogress' => 'Submitted', 'gradingprogress' => 'Pending'],
+        ])->trigger();
+
+        $this->assertSame('taken', $status());
+    }
+
+    /**
      * With tool_oneroster and an imported course: grouped by the first subject.
      */
     public function test_subject_grouping_with_oneroster(): void {
