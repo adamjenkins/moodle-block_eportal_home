@@ -96,6 +96,51 @@ final class block_test extends \advanced_testcase {
     }
 
     /**
+     * Create a configured block on the site front page and return it reloaded from the database.
+     *
+     * @return \block_eportal_home
+     */
+    private function make_site_block(): \block_eportal_home {
+        global $DB;
+        $record = $this->getDataGenerator()->create_block('eportal_home', [
+            'parentcontextid' => \context_course::instance(SITEID)->id,
+            'pagetypepattern' => 'site-index',
+        ]);
+        $page = new \moodle_page();
+        $page->set_url('/');
+        $page->set_context(\context_course::instance(SITEID));
+        $block = block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $page);
+        $block->instance_config_save((object)[
+            'notices' => ['text' => '<p>Sports day tomorrow</p>', 'format' => FORMAT_HTML],
+            'udfont' => 0,
+            'groupby' => 'subject',
+        ]);
+        return block_instance('eportal_home', $DB->get_record('block_instances', ['id' => $record->id]), $page);
+    }
+
+    /**
+     * Front-page visitors who are not logged in, and guests, see the notices but no "My tools".
+     */
+    public function test_front_page_without_login(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course(['fullname' => 'Open class', 'summary' => '']);
+        $gen->create_module('lti', ['course' => $course->id, 'name' => 'Kanji drill']);
+        $this->setAdminUser();
+        $block = $this->make_site_block();
+
+        foreach (['notloggedin' => fn() => $this->setUser(0), 'guest' => fn() => $this->setGuestUser()] as $who => $login) {
+            $login();
+            $block->content = null;
+            $html = $block->get_content()->text;
+            $this->assertStringContainsString('Sports day tomorrow', $html, $who);
+            $this->assertStringNotContainsString(get_string('mytools', 'block_eportal_home'), $html, $who);
+            $this->assertStringNotContainsString(get_string('notools', 'block_eportal_home'), $html, $who);
+            $this->assertStringNotContainsString('Kanji drill', $html, $who);
+        }
+    }
+
+    /**
      * An unknown grouping value is normalised on save.
      */
     public function test_groupby_normalised(): void {
