@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cachedef_mexcbtstatus'] = 'MEXCBT taken / not taken status per user, kept for five minutes';
 $string['eportal_home:addinstance'] = 'Add a new learning e-portal home block';
 $string['eportal_home:myaddinstance'] = 'Add a new learning e-portal home block to the Dashboard';
 $string['groupby'] = 'Group tools by';
@@ -35,7 +36,7 @@ $string['notices'] = 'Notices';
 $string['notices_help'] = 'Notices shown at the top of the block. Text filters apply, so furigana from the Ruby filter appears where that filter is enabled.';
 $string['notools'] = 'There are no tools for you yet.';
 $string['pluginname'] = 'Learning e-portal home';
-$string['privacy:metadata'] = 'The learning e-portal home block stores no personal data. It stores only its own settings and notices, and displays activities and results held elsewhere.';
+$string['privacy:metadata:block'] = 'The learning e-portal home block stores its notices and settings in the block subsystem. Notices that users write in a block on their own Dashboard are their personal data.';
 $string['status_nottaken'] = 'Not taken';
 $string['status_taken'] = 'Taken';
 $string['udfont'] = 'Use a universal design (UD) font';
