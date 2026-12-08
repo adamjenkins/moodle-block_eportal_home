@@ -143,6 +143,9 @@ final class tool_collector_test extends \advanced_testcase {
         $course = $gen->create_course();
         $student = $gen->create_and_enrol($course, 'student');
         $gen->create_module('mexcbt', ['course' => $course->id, 'name' => 'Test 1']);
+        // The block runs for the logged-in user. Collecting for another user adds core's per-check
+        // dirty-user lookup (cache_flags) to every capability check, which is not what this test measures.
+        $this->setUser($student);
 
         $collector = new tool_collector((int)$student->id);
         $collector->collect(tool_collector::GROUP_COURSE);

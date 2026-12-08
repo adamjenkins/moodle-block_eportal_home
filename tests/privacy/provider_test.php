@@ -122,7 +122,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
                 $links[] = $item->get_name();
             }
         }
-        $this->assertContains('core_block', $links);
+        // Same subsystem name as core's block_html provider (blocks/html/classes/privacy/provider.php).
+        $this->assertContains('block', $links);
     }
 
     /**
