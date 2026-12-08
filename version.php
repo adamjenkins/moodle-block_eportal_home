@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_eportal_home';
-$plugin->version = 2026100700;
+$plugin->version = 2026120800; // New cache definition and event observer.
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->maturity = MATURITY_ALPHA;

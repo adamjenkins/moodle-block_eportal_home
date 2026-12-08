@@ -28,9 +28,10 @@ require_once($CFG->libdir . '/enrollib.php');
 /**
  * Collects the "My tools" tiles: the user's visible LTI and MEXCBT activities, grouped.
  *
- * Contract: dev-docs/gakushu-e-portal/RELATIONS.md §6.2. Sibling plugins are optional:
- * grouping by subject uses tool_oneroster when installed (else by course), and the
- * 未受検 / 受検済み badge uses mod_mexcbt's API.
+ * Sibling plugins are optional: grouping by subject uses tool_oneroster's API when it is
+ * installed (else tiles are grouped by course), and the 未受検 / 受検済み (not taken / taken)
+ * badge uses mod_mexcbt's API. The badges are cached per user for five minutes (cache
+ * definition 'mexcbtstatus'); a score from MEXCBT clears the user's entry at once.
  *
  * @package    block_eportal_home
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -51,6 +52,12 @@ class tool_collector {
 
     /** @var int the user whose tools are collected */
     protected int $userid;
+
+    /** @var bool[]|null [mexcbt instance id => taken] for this user, null until loaded */
+    protected ?array $mexcbtstatuses = null;
+
+    /** @var bool whether $mexcbtstatuses gained entries that the cache does not hold yet */
+    protected bool $mexcbtstatuseschanged = false;
 
     /**
      * Constructor.
@@ -106,6 +113,8 @@ class tool_collector {
         $groups = [];
         $bysubject = $groupby !== self::GROUP_COURSE && self::has_oneroster();
         $hasmexcbt = self::has_mexcbt();
+        $this->mexcbtstatuses = null;
+        $this->mexcbtstatuseschanged = false;
 
         $courses = enrol_get_users_courses($this->userid, true, 'id, fullname, shortname, visible', 'sortorder ASC');
         foreach ($courses as $course) {
@@ -148,7 +157,28 @@ class tool_collector {
             }
             array_push($groups[$key]['tools'], ...$tools);
         }
+        if ($this->mexcbtstatuseschanged) {
+            self::get_status_cache()->set($this->userid, $this->mexcbtstatuses);
+        }
         return array_values($groups);
+    }
+
+    /**
+     * The per-user MEXCBT status cache.
+     *
+     * @return \cache
+     */
+    protected static function get_status_cache(): \cache {
+        return \cache::make('block_eportal_home', 'mexcbtstatus');
+    }
+
+    /**
+     * Forget a user's cached MEXCBT statuses (called when MEXCBT sends that user a score).
+     *
+     * @param int $userid
+     */
+    public static function forget_mexcbt_statuses(int $userid): void {
+        self::get_status_cache()->delete($userid);
     }
 
     /**
@@ -176,11 +206,19 @@ class tool_collector {
         if (!has_capability('mod/mexcbt:attempt', $cm->context, $this->userid)) {
             return null;
         }
-        $results = \mod_mexcbt\api::get_results((int)$cm->instance, [$this->userid]);
-        $result = $results[$this->userid] ?? null;
-        if ($result instanceof stdClass && in_array((string)$result->activityprogress, self::TAKEN_STATUSES, true)) {
-            return 'taken';
+        $mexcbtid = (int)$cm->instance;
+        if ($this->mexcbtstatuses === null) {
+            $cached = self::get_status_cache()->get($this->userid);
+            $this->mexcbtstatuses = is_array($cached) ? $cached : [];
         }
-        return 'nottaken';
+        if (!array_key_exists($mexcbtid, $this->mexcbtstatuses)) {
+            // Only on a cache miss: the first view after five minutes, a new test or a new score.
+            $results = \mod_mexcbt\api::get_results($mexcbtid, [$this->userid]);
+            $result = $results[$this->userid] ?? null;
+            $this->mexcbtstatuses[$mexcbtid] = $result instanceof stdClass
+                && in_array((string)$result->activityprogress, self::TAKEN_STATUSES, true);
+            $this->mexcbtstatuseschanged = true;
+        }
+        return $this->mexcbtstatuses[$mexcbtid] ? 'taken' : 'nottaken';
     }
 }
