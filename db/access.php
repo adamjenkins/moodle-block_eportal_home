@@ -17,8 +17,6 @@
 /**
  * Capabilities for the learning e-portal home block.
  *
- * Contract: dev-docs/gakushu-e-portal/RELATIONS.md §6.2.
- *
  * @package    block_eportal_home
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
