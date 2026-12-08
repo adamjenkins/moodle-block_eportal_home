@@ -9,3 +9,10 @@
   the Ruby (furigana) filter apply.
 - Universal design (UD) font option using fonts installed on the device.
 - Dashboard and site front page; responsive tiles; Bootstrap 5.3 colour tokens for dark mode.
+- Privacy: notices a user writes in the block on their own Dashboard are now declared, exported
+  and deleted through the privacy API (the plugin previously declared that it stored no personal
+  data). Front-page and course blocks are never deleted by a privacy request.
+- Performance: the 未受検 / 受検済み badges no longer run one database query per MEXCBT activity
+  on every page view. Statuses are cached per user for up to five minutes (new cache definition
+  `mexcbtstatus`), and a new score from MEXCBT updates the badge at once.
+- Guests and visitors who are not logged in see the notices only (now covered by tests).
