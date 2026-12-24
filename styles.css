@@ -45,6 +45,12 @@
     height: 48px;
 }
 
+/* The tile icons are monochrome monologo SVGs shown as <img>, which paint black whatever the colour mode
+   (core inverts its own monochrome <img> icons the same way, theme/boost/scss/moodle/icons.scss). */
+[data-bs-theme="dark"] .block_eportal_home .eportal-home-tile-icon {
+    filter: invert(1);
+}
+
 .block_eportal_home .eportal-home-tile-course {
     color: var(--bs-secondary-color);
     font-size: 0.85rem;

@@ -71,7 +71,7 @@ Bootstrap 5.3 tokens, so Boost's dark mode works.
 
 | Capability | Context | Default roles | Risks | Allows |
 |---|---|---|---|---|
-| `block/eportal_home:addinstance` | block | Teacher (editingteacher), Manager | spam, XSS | adding the block to the front page or a course page and writing its notices |
+| `block/eportal_home:addinstance` | block | Teacher (editingteacher), Manager | spam, XSS | adding the block to the site front page and writing its notices (the block is offered only on the Dashboard and the site front page) |
 | `block/eportal_home:myaddinstance` | system | Authenticated user | none | adding the block to one's own Dashboard |
 
 The "My tools" tiles follow Moodle's own visibility (`uservisible`). The MEXCBT badge appears only
