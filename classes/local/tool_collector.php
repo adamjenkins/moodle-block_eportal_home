@@ -31,7 +31,8 @@ require_once($CFG->libdir . '/enrollib.php');
  * Sibling plugins are optional: grouping by subject uses tool_oneroster's API when it is
  * installed (else tiles are grouped by course), and the 未受検 / 受検済み (not taken / taken)
  * badge uses mod_mexcbt's API. The badges are cached per user for five minutes (cache
- * definition 'mexcbtstatus'); a score from MEXCBT clears the user's entry at once.
+ * definition 'mexcbtstatus'); a score from MEXCBT clears the user's entry at once. Course
+ * subjects are cached per course for five minutes (cache definition 'coursesubject').
  *
  * @package    block_eportal_home
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -49,6 +50,9 @@ class tool_collector {
 
     /** @var string group tiles by course */
     public const GROUP_COURSE = 'course';
+
+    /** @var bool[] [component|class => available] for this request, see is_available() */
+    protected static array $available = [];
 
     /** @var int the user whose tools are collected */
     protected int $userid;
@@ -71,16 +75,30 @@ class tool_collector {
     /**
      * Whether a sibling plugin is installed and its API class can be loaded.
      *
+     * The block runs on every Dashboard and front-page view, so this uses a cheap check (the
+     * component's directory and its installed version from the config cache) instead of
+     * plugin_manager, which builds plugininfo for every plugin of the type. The answer is kept
+     * for the rest of the request.
+     *
      * @param string $component frankenstyle component
      * @param string $class fully qualified class name
      * @return bool
      */
     public static function is_available(string $component, string $class): bool {
-        $info = \core\plugin_manager::instance()->get_plugin_info($component);
-        if ($info === null || empty($info->versiondb)) {
-            return false;
+        $key = $component . '|' . $class;
+        if (!array_key_exists($key, self::$available)) {
+            self::$available[$key] = \core_component::get_component_directory($component) !== null
+                && !empty(get_config($component, 'version'))
+                && class_exists($class);
         }
-        return class_exists($class);
+        return self::$available[$key];
+    }
+
+    /**
+     * Forget the per-request answers of is_available() (for tests).
+     */
+    public static function reset_caches(): void {
+        self::$available = [];
     }
 
     /**
@@ -111,6 +129,7 @@ class tool_collector {
      */
     public function collect(string $groupby = self::GROUP_SUBJECT): array {
         $groups = [];
+        $found = [];
         $bysubject = $groupby !== self::GROUP_COURSE && self::has_oneroster();
         $hasmexcbt = self::has_mexcbt();
         $this->mexcbtstatuses = null;
@@ -144,13 +163,15 @@ class tool_collector {
             if (!$tools) {
                 continue;
             }
+            $found[(int)$course->id] = [$coursename, $tools];
+        }
 
-            [$key, $label] = ['course:' . $course->id, $coursename];
-            if ($bysubject) {
-                $subject = $this->get_subject((int)$course->id);
-                if ($subject !== null) {
-                    [$key, $label] = ['subject:' . $subject, s($subject)];
-                }
+        $subjects = $bysubject ? $this->get_subjects(array_keys($found)) : [];
+        foreach ($found as $courseid => [$coursename, $tools]) {
+            [$key, $label] = ['course:' . $courseid, $coursename];
+            $subject = $subjects[$courseid] ?? '';
+            if ($subject !== '') {
+                [$key, $label] = ['subject:' . $subject, s($subject)];
             }
             if (!isset($groups[$key])) {
                 $groups[$key] = ['key' => $key, 'label' => $label, 'tools' => []];
@@ -179,6 +200,45 @@ class tool_collector {
      */
     public static function forget_mexcbt_statuses(int $userid): void {
         self::get_status_cache()->delete($userid);
+    }
+
+    /**
+     * The per-course subject cache.
+     *
+     * @return \cache
+     */
+    protected static function get_subject_cache(): \cache {
+        return \cache::make('block_eportal_home', 'coursesubject');
+    }
+
+    /**
+     * First subject of each course from tool_oneroster.
+     *
+     * One cache read for all the courses. tool_oneroster is asked only for the courses missing
+     * from the cache (on the first view after the entries expire), and those answers go back
+     * into the cache in one write.
+     *
+     * @param int[] $courseids
+     * @return string[] [course id => subject], '' when the course has no subject
+     */
+    protected function get_subjects(array $courseids): array {
+        if (!$courseids) {
+            return [];
+        }
+        $cache = self::get_subject_cache();
+        $subjects = [];
+        $missing = [];
+        foreach ($cache->get_many($courseids) as $courseid => $subject) {
+            if ($subject === false) {
+                $missing[(int)$courseid] = $this->get_subject((int)$courseid) ?? '';
+            } else {
+                $subjects[(int)$courseid] = (string)$subject;
+            }
+        }
+        if ($missing) {
+            $cache->set_many($missing);
+        }
+        return $subjects + $missing;
     }
 
     /**

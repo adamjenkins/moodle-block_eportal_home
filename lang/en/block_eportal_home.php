@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cachedef_coursesubject'] = 'Subject of each course from the school roster import, kept for five minutes';
 $string['cachedef_mexcbtstatus'] = 'MEXCBT taken / not taken status per user, kept for five minutes';
 $string['eportal_home:addinstance'] = 'Add a new learning e-portal home block';
 $string['eportal_home:myaddinstance'] = 'Add a new learning e-portal home block to the Dashboard';

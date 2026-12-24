@@ -20,7 +20,7 @@ It is part of the 学習eポータル suite for Moodle:
 
 ## Status
 
-**ALPHA (0.1.0, unreleased).** The suite has been built and tested only against its own mock
+**ALPHA (0.1.0).** The suite has been built and tested only against its own mock
 MEXCBT, mock LRS and generated rosters. It has not been verified against the real MEXCBT, a real
 校務支援システム (school administration system) export or a real LRS, and it is not
 conformance-certified. Do not rely on it in production yet.
@@ -86,6 +86,8 @@ for users who can take the test (`mod/mexcbt:attempt`).
 - The MEXCBT badges are cached per user for up to five minutes (cache definition `mexcbtstatus`).
   A new score from MEXCBT updates the badge at once; other changes (an activity reset, a result
   deleted by a privacy request) show within five minutes.
+- Course subjects for "group by subject" are cached per course for up to five minutes (cache
+  definition `coursesubject`), so a new roster import changes the grouping within five minutes.
 
 ## Privacy
 
@@ -136,7 +138,7 @@ Moodle 用の学習eポータル スイートの一部です。
 
 ## 開発状況
 
-**アルファ版（0.1.0、未リリース）** です。スイートは、同梱のモック MEXCBT、モック LRS、生成した名簿
+**アルファ版（0.1.0）** です。スイートは、同梱のモック MEXCBT、モック LRS、生成した名簿
 だけを使って開発・テストしています。実際の MEXCBT、実際の校務支援システムの出力データ、実際の LRS
 では検証しておらず、適合性の認証も受けていません。まだ本番環境では使わないでください。
 
@@ -200,6 +202,8 @@ Moodle 用の学習eポータル スイートの一部です。
 - MEXCBT のバッジは利用者ごとに最大 5 分間キャッシュします（キャッシュ定義 `mexcbtstatus`）。
   MEXCBT から新しいスコアが届いた場合はすぐに更新されますが、それ以外の変更（活動のリセット、
   プライバシー要求による結果の削除など）は 5 分以内に反映されます。
+- 「教科ごと」のまとめに使うコースの教科は、コースごとに最大 5 分間キャッシュします（キャッシュ定義
+  `coursesubject`）。名簿を新しく取り込んだ場合、まとめ方には 5 分以内に反映されます。
 
 ## プライバシー
 

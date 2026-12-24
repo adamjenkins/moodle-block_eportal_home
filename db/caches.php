@@ -25,6 +25,17 @@
 defined('MOODLE_INTERNAL') || die();
 
 $definitions = [
+    // Per course: the first subject from tool_oneroster ('' when the course has none), for the
+    // "group by subject" tiles. Without this the block asked tool_oneroster once per course on
+    // every Dashboard and front-page view. A new roster import shows within the TTL.
+    'coursesubject' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => true,
+        'staticacceleration' => true,
+        'staticaccelerationsize' => 100,
+        'ttl' => 300,
+    ],
     // Per user: [mexcbt instance id => taken (bool)], for the 受検済み / 未受検 badges. The block
     // runs on every Dashboard and front-page view; without this it would run one mod_mexcbt result
     // query per MEXCBT activity on each view. A score from MEXCBT clears the user's entry

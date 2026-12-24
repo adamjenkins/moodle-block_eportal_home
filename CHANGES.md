@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0 (unreleased, alpha)
+## 0.1.0 (2026-12-24)
 
 - "My tools" launcher: large tiles (48 px targets and more) for the user's visible external
   tool (LTI) and MEXCBT activities, grouped by subject (tool_oneroster) or by course.
@@ -16,3 +16,10 @@
   on every page view. Statuses are cached per user for up to five minutes (new cache definition
   `mexcbtstatus`), and a new score from MEXCBT updates the badge at once.
 - Guests and visitors who are not logged in see the notices only (now covered by tests).
+- Performance: grouping tools by subject no longer asks the school roster import (tool_oneroster)
+  for each course on every page view. Course subjects are cached for up to five minutes (new
+  cache definition `coursesubject`), so a new roster import changes the grouping within five
+  minutes.
+- Performance: the block checks whether mod_mexcbt and tool_oneroster are installed in a cheaper
+  way, once per page, instead of loading the details of every installed activity and admin tool
+  plugin.

@@ -224,4 +224,84 @@ final class tool_collector_test extends \advanced_testcase {
         $this->assertSame('subject:算数', $groups[0]['key']);
         $this->assertSame('算数', $groups[0]['label']);
     }
+
+    /**
+     * Grouping by subject does not ask tool_oneroster once per course on every page view: on a
+     * repeat view it reads the database exactly as often as grouping by course does.
+     */
+    public function test_subject_grouping_query_count(): void {
+        global $DB;
+        if (!tool_collector::has_oneroster()) {
+            $this->markTestSkipped('tool_oneroster is not installed.');
+        }
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $student = $gen->create_user();
+        $courseids = [];
+        foreach (['算数', '理科', '国語', ''] as $i => $subject) {
+            $course = $gen->create_course(['fullname' => 'Class ' . $i, 'summary' => '']);
+            $gen->enrol_user($student->id, $course->id, 'student');
+            $gen->create_module('lti', ['course' => $course->id, 'name' => 'Tool ' . $i]);
+            $courseids[] = (int)$course->id;
+            if ($subject === '') {
+                // A course the importer did not create: no subject, grouped by course.
+                continue;
+            }
+            $DB->insert_record('tool_oneroster_class', (object)[
+                'classkey' => sha1('block_eportal_home test ' . $i),
+                'courseid' => $course->id,
+                'schoolyear' => '2026',
+                'schoolidentifier' => 'B000000000000',
+                'classtype' => 'scheduled',
+                'classcode' => null,
+                'title' => 'Class ' . $i,
+                'subjects' => json_encode([$subject]),
+                'subjectcodes' => json_encode([]),
+                'lastsourcedid' => 'class-' . $i,
+                'lastimportid' => 0,
+                'timemodified' => time(),
+            ]);
+        }
+        // The block runs for the logged-in user (see test_mexcbt_status_query_count).
+        $this->setUser($student);
+
+        // First views fill Moodle's own caches (and the block's).
+        (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_SUBJECT);
+        (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE);
+
+        $before = $DB->perf_get_reads();
+        (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_COURSE);
+        $bycourse = $DB->perf_get_reads() - $before;
+
+        $before = $DB->perf_get_reads();
+        $groups = (new tool_collector((int)$student->id))->collect(tool_collector::GROUP_SUBJECT);
+        $bysubject = $DB->perf_get_reads() - $before;
+
+        $keys = array_column($groups, 'key');
+        sort($keys);
+        $expected = ['course:' . $courseids[3], 'subject:国語', 'subject:理科', 'subject:算数'];
+        sort($expected);
+        $this->assertSame($expected, $keys);
+        $this->assertSame($bycourse, $bysubject, 'Subject grouping reads tool_oneroster once per course on every view');
+    }
+
+    /**
+     * Checking whether a sibling plugin is installed does not build plugin_manager's plugininfo
+     * for every plugin of the type on each page view.
+     */
+    public function test_is_available_skips_plugin_manager(): void {
+        if (method_exists(tool_collector::class, 'reset_caches')) {
+            tool_collector::reset_caches();
+        }
+        \core\plugin_manager::reset_caches();
+        $pluginsinfo = new \ReflectionProperty(\core\plugin_manager::class, 'pluginsinfo');
+
+        $this->assertFalse(tool_collector::is_available('mod_doesnotexist', '\mod_doesnotexist\api'));
+        $this->assertTrue(tool_collector::is_available('block_eportal_home', tool_collector::class));
+        tool_collector::has_mexcbt();
+        tool_collector::has_oneroster();
+
+        $built = $pluginsinfo->getValue(\core\plugin_manager::instance());
+        $this->assertNull($built, 'is_available() built plugininfo for every plugin of the type');
+    }
 }
