@@ -1,0 +1,10 @@
+{
+    "name": "adamjenkins/moodle-block_eportal_home",
+    "description": "Learning e-portal home block for Moodle 5.3: school notices and a child-friendly launcher for external tool and MEXCBT activities",
+    "type": "moodle-block",
+    "require": {
+        "moodle/moodle": "^5.3",
+        "moodle/composer-installer": "^1.0"
+    },
+    "license": "GPL-3.0-or-later"
+}

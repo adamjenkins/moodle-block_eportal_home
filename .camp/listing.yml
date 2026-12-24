@@ -1,0 +1,33 @@
+# camp listing manifest — descriptive content for your plugin's page.
+# Edit freely and commit; camp ingests this file at each tagged release.
+# Schema: https://camp-registry.org/schema/listing.schema.json
+name: block_eportal_home
+summary: 'A Dashboard and front-page block for a Moodle 5.3 学習eポータル (Japanese learning e-portal): school notices and large My tools tiles for LTI and MEXCBT activities.'
+description: |
+  Part of the 学習eポータル (learning e-portal) suite, which lets a Moodle 5.3
+  site act as the portal Japanese primary and secondary schools use to reach
+  the national online test system MEXCBT and other learning tools. The block
+  goes on the Dashboard or the site front page. It shows school notices, with
+  furigana when the Ruby filter is enabled, and a "My tools" launcher: large
+  tiles for each external tool (LTI) and MEXCBT activity the pupil can see,
+  grouped by subject (from the tool_oneroster roster import) or by course.
+  Each MEXCBT test carries a 未受検 / 受検済み (not taken / taken) badge when
+  mod_mexcbt is installed. An optional universal design font uses fonts
+  already on the device. Guests see the notices only. ALPHA: built and tested
+  against the suite's mock MEXCBT and generated rosters, not yet used with
+  the real MEXCBT.
+labels:
+  # Required disclosure labels — pick all that apply (RFC §4.7):
+  #   fully-free | freemium | paid-service | external-account
+  #   donation-supported | commercial-support-available
+  - fully-free
+screenshots:
+  - path: .camp/screenshots/01-my-tools-by-subject.png
+    caption: A pupil's Dashboard with notices (with furigana) and My tools grouped by subject, with MEXCBT taken / not taken badges.
+  - path: .camp/screenshots/02-my-tools-by-course.png
+    caption: The same tools grouped by course for a pupil who has not taken any MEXCBT test yet.
+  - path: .camp/screenshots/03-block-settings.png
+    caption: 'Block settings: notices editor, universal design font, and grouping by subject or course.'
+links:
+  docs: https://github.com/adamjenkins/moodle-block_eportal_home#readme
+  issues: https://github.com/adamjenkins/moodle-block_eportal_home/issues
